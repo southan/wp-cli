@@ -9,9 +9,9 @@ use WP_CLI;
  */
 class Shell {
 
+	public array   $allow = [];
 	public ?string $debug = null;
 	public bool    $negate = false;
-	public array   $allow = [];
 
 	private ProcessRun $result;
 
@@ -33,12 +33,17 @@ class Shell {
 		string | ProcessRun $command,
 		string | array $args = [],
 		?string $debug = null,
+		?array  $env = null,
 		bool    $negate = false,
 	) : self {
 		$shell = new self( $command );
 
 		$shell->debug = $debug;
 		$shell->negate = $negate;
+
+		if ( $env !== null ) {
+			$shell->result->env = $env;
+		}
 
 		if ( $args !== [] ) {
 			$shell->add( $args );
@@ -125,9 +130,12 @@ class Shell {
 
 		$result = $this->result;
 
+		$cwd = $result->cwd ?? null;
+		$env = $result->env ?? null;
+
 		$debug = "$ {$result->command}";
-		if ( $result->cwd ) $debug .= " (cwd: {$result->cwd})";
-		if ( $result->env ) $debug .= \sprintf( ' (env: %s)', \json_encode( $result->env ) );
+		if ( $cwd ) $debug .= "\ncwd: $cwd";
+		if ( $env ) $debug .= \sprintf( "\nenv: %s", \json_encode( $env, \JSON_PRETTY_PRINT ) );
 
 		WP_CLI::debug( $debug, $this->debug ?? false );
 
@@ -141,7 +149,7 @@ class Shell {
 
 		$start_time = \microtime( true );
 
-		$proc = Utils\proc_open_compat( $result->command, $descriptors, $pipes, $result->cwd, $result->env );
+		$proc = Utils\proc_open_compat( $result->command, $descriptors, $pipes, $cwd, $env );
 
 		if ( ! $stream ) {
 			$result->stdout = \trim( (string) \stream_get_contents( $pipes[1] ) );

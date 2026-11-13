@@ -28,11 +28,16 @@ class Local extends Remote {
 		return Utils\canonical_path( $this->path ?? \ABSPATH );
 	}
 
-	public function get_wp_args() : array {
-		return $this->wp ?? $this->is_self() ? WP_CLI::get_runner()->runtime_config : \array_filter([
-			'path' => $this->path,
-			'url' => $this->url,
-		]);
+	public function wp_args() : array {
+		if ( $this->wp ) {
+			return $this->wp;
+		}
+
+		if ( $this->is_self() ) {
+			return WP_CLI::get_runner()->runtime_config;
+		}
+
+		return parent::wp_args();
 	}
 
 	public function get_const( string $name ) : mixed {

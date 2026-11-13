@@ -17,13 +17,24 @@ class Commander {
 		public ?string $debug = null,
 
 		/**
+		 * Environment variables (default inherited).
+		 */
+		public ?array $env = null,
+
+		/**
 		 * Runtime arguments for WP-CLI (default inherited).
 		 */
 		public ?array $wp = null
 	) {}
 
-	public function get_wp_args() : array {
-		return $this->wp ?? WP_CLI::get_runner()->runtime_config;
+	public function sh( string $cmd, mixed ...$args ) : Shell {
+		return Shell::create(
+			command: $cmd,
+			args: $args,
+			debug: $this->debug,
+			env: $this->env,
+			negate: false
+		);
 	}
 
 	public function wp( string $cmd, mixed ...$args ) : Shell {
@@ -31,24 +42,17 @@ class Commander {
 
 		$wp = Utils\esc_cmd( '%s %s', Utils\get_php_binary(), $argv[0] );
 
-		$cmd = "$wp $cmd";
-
-		$args = $this->get_wp_args() + $args;
-
 		return Shell::create(
-			command: $cmd,
-			args: $args,
+			command: "$wp $cmd",
+			args: [ $this->wp_args(), $args ],
 			debug: $this->debug,
+			env: $this->env,
 			negate: true
 		);
 	}
 
-	public function sh( string $cmd, mixed ...$args ) : Shell {
-		return Shell::create(
-			command: $cmd,
-			args: $args,
-			debug: $this->debug
-		);
+	public function wp_args() : array {
+		return $this->wp ?? WP_CLI::get_runner()->runtime_config;
 	}
 
 	public function debug( string | \Throwable | \WP_Error | \Stringable $message ) : void {

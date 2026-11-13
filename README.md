@@ -1,7 +1,7 @@
 southan/wp-cli
 ==============
 
-Extension pack for developing with WP-CLI & remote WordPress.
+Extension pack for developing with WP-CLI & [remote WordPress](https://make.wordpress.org/cli/handbook/guides/running-commands-remotely/).
 
 ## Fluent shell API
 
@@ -36,13 +36,13 @@ $zip->add( [ 'recurse-paths' => true, '-q' => true ], 'archive.zip', '.' )
         'ZIPOPT' => '-FS'
     ]);
 
-// Get command output (stdout) (throws exception on error outside allow)
+// Get command output (throws exception on error outside allow)
 $out = $zip->allow( 12 )->get();
 
 // Get command output (ignore error)
 $out = $zip->get( check: false );
 
-// Get command error (stderr)
+// Get command error output
 $error = $zip->get_error();
 
 // Non-capturing, stdout/stderr will be null (throws exception on error outside allow)
@@ -178,6 +178,23 @@ $mu_plugin->install( $code, $remote ) ;
 
 // ... or delete on a remote WordPress
 $mu_plugin->delete( $remote );
+```
+
+## Troubleshooting
+
+Running commands non-interactively via SSH executes in a non-login, non-interactive shell, typically bypassing your profile startup scripts and shell paths managed by tools like phpenv or nvm.
+
+Most commonly this means `php` might resolve to a different version than the one expected.
+
+Use the environment variable `WP_CLI_SSH_BINARY` to explicitly set which PHP binary and WP-CLI source is used.
+
+For permanence [create a CLI alias](https://make.wordpress.org/cli/handbook/guides/running-commands-remotely/#aliases) and define the extra arguments in your WP-CLI config:
+
+```yaml
+@dev:
+  ssh: dev@wordpress.org
+  env:
+    WP_CLI_SSH_BINARY: '/usr/bin/php8.0 /usr/local/bin/wp'
 ```
 
 ## Contributing

@@ -2,8 +2,6 @@
 
 namespace WP_CLI;
 
-use WP_CLI\Remote;
-
 class MU_Plugin {
 
 	public function __construct(

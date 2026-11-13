@@ -21,6 +21,7 @@ class Ssh extends Remote {
 		public ?string $path = null,
 		public ?string $url = null,
 		public ?string $debug = null,
+		public ?array  $env = null,
 		public ?array  $wp = null
 	) {}
 
@@ -89,19 +90,30 @@ class Ssh extends Remote {
 	}
 
 	public function wp( string $cmd, mixed ...$args ) : Shell {
-		$wp = \getenv( 'WP_CLI_SSH_BINARY' ) ?: 'wp';
+		$wp = $this->env['WP_CLI_SSH_BINARY'] ?? \getenv( 'WP_CLI_SSH_BINARY' ) ?: 'wp';
 
-		$wp_args = $this->get_wp_args();
-
-		if ( isset( $wp_args['path'] ) && \str_starts_with( $wp_args['path'], '~' ) ) {
-			$wp_args['path'] = \ltrim( $wp_args['path'], '~/\\' );
-		}
-
-		$args = \array_merge( $wp_args, $args );
+		$wp .= Utils\args_to_cmd( $this->wp_args() );
 
 		$cmd .= Utils\args_to_cmd( $args );
 
-		return $this->sh( "$wp $cmd" );
+		$cmd = "$wp $cmd";
+
+		$pre_cmd = $this->env['WP_CLI_SSH_PRE_CMD'] ?? \getenv( 'WP_CLI_SSH_PRE_CMD' );
+
+		if ( $pre_cmd ) {
+			$cmd = \rtrim( $pre_cmd, ';' ) . "; $cmd";
+		}
+
+		$env = $this->env;
+
+		if ( $env ) {
+			$env = \array_diff_key( $env, [
+				'WP_CLI_SSH_BINARY' => null,
+				'WP_CLI_SSH_PRE_CMD' => null,
+			]);
+		}
+
+		return $this->sh( $cmd )->env( $env );
 	}
 
 	public function copy( string $from, string | Location | Remote $to, array $options = [] ) : Location {
@@ -179,6 +191,7 @@ class Ssh extends Remote {
 		$options = [
 			'recursive' => true,
 			'times' => true,
+			'compress' => true,
 			'progress' => true,
 			'remove-source-files' => $delete,
 			'rsh' => (string) $this->get_rsh(),

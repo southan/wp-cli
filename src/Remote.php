@@ -12,10 +12,34 @@ abstract class Remote extends Commander {
 	protected array $cache = [];
 
 	public function __construct(
+		/**
+		 * WP-CLI alias or connection string (see --ssh global parameter).
+		 */
 		public ?string $name = null,
+
+		/**
+		 * WordPress path.
+		 */
 		public ?string $path = null,
+
+		/**
+		 * WordPress URL.
+		 */
 		public ?string $url = null,
+
+		/**
+		 * Group debug messages (default none).
+		 */
 		public ?string $debug = null,
+
+		/**
+		 * Environment variables (default inherited).
+		 */
+		public ?array  $env = null,
+
+		/**
+		 * Runtime arguments for WP-CLI (default inherited).
+		 */
 		public ?array  $wp = null
 	) {}
 
@@ -24,13 +48,10 @@ abstract class Remote extends Commander {
 	}
 
 	/**
-	 * Get remote control for a WP-CLI alias, path, or SSH connection.
+	 * Parse connection string into named arguments.
 	 */
-	public static function create( ?string $name = null, array | Commander | null $defaults = null ) : self {
-		if ( $name === null || ! \strlen( $name ) ) {
-			$args = [];
-
-		} elseif ( \preg_match( '#' . Configurator::ALIAS_REGEX . '#', $name ) ) {
+	public static function parse( string $name ) : array {
+		if ( self::name_is_alias( $name ) ) {
 			$args = WP_CLI::get_runner()->aliases[ $name ] ?? null;
 
 			if ( ! \is_array( $args ) ) {
@@ -39,6 +60,13 @@ abstract class Remote extends Commander {
 
 			if ( isset( $args[0] ) ) {
 				throw new Exception( "Alias '$name' is a group." );
+			}
+
+			// Pull alias direct from config since WP-CLI strips out non-spec args e.g. env
+			$extra_args = Config::find( $name );
+
+			if ( \is_array( $extra_args ) ) {
+				$args += $extra_args;
 			}
 
 		} elseif ( \str_contains( $name, '://' ) ) {
@@ -68,7 +96,7 @@ abstract class Remote extends Commander {
 		$ssh = $args['ssh'] ?? null;
 
 		if ( \is_string( $ssh ) ) {
-			// Accept colon separator for passing relative path
+			// Accept colon separator for defining path like rsync syntax
 			if ( \preg_match( '/:([^:]+)$/', $ssh, $matches ) && ( ! \ctype_digit( $matches[1] ) || \preg_match( '/:\d+:[^:]+$/', $ssh ) ) ) {
 				$ssh = \substr( $ssh, 0, -\strlen( $matches[0] ) );
 
@@ -81,6 +109,20 @@ abstract class Remote extends Commander {
 			$args += $ssh;
 
 			$args['scheme'] ??= 'ssh';
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Get remote control for a WP-CLI alias, path, or SSH connection.
+	 */
+	public static function create( ?string $name = null, array | Commander | null $defaults = null ) : self {
+		if ( $name === null || ! \strlen( $name ) ) {
+			$name = null;
+			$args = [];
+		} else {
+			$args = self::parse( $name );
 		}
 
 		$scheme = $args['scheme'] ?? 'local';
@@ -99,11 +141,11 @@ abstract class Remote extends Commander {
 			$args += $defaults;
 		}
 
-		$props = [];
+		$args['name'] = $name;
 
 		$class = new \ReflectionClass( $class );
 
-		$args['name'] = $name;
+		$props = [];
 
 		foreach ( $class->getConstructor()?->getParameters() ?? [] as $param ) {
 			if ( isset( $args[ $param->name ] ) ) {
@@ -151,17 +193,19 @@ abstract class Remote extends Commander {
 		return $remotes;
 	}
 
-	/**
-	 * Check if another remote resolves to the same as this.
-	 */
+	public static function name_is_alias( string $name ) : bool {
+		return (bool) \preg_match( '#' . Configurator::ALIAS_REGEX . '#', $name );
+	}
+
+	public function is_alias() : bool {
+		return self::name_is_alias( (string) $this->name );
+	}
+
 	public function is( Remote $remote ) : bool {
 		return $this === $remote || $this->uri() === $remote->uri();
 	}
 
-	/**
-	 * Get WP-CLI runtime arguments for this remote.
-	 */
-	public function get_wp_args() : array {
+	public function wp_args() : array {
 		return $this->wp ?? \array_filter([
 			'path' => $this->path,
 			'url' => $this->url,
