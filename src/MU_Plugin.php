@@ -54,7 +54,7 @@ class MU_Plugin {
 
 		$file = \var_export( "/$this->slug.php", true );
 
-		$result = $remote->eval( "echo is_file( WPMU_PLUGIN_DIR . $file ) ? @unlink( WPMU_PLUGIN_DIR . $file ) : 1" )->get();
+		$result = $remote->eval( "echo is_file( WPMU_PLUGIN_DIR . $file ) ? @unlink( WPMU_PLUGIN_DIR . $file ) : 1;" )->get();
 
 		return $result === '1';
 	}
